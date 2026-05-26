@@ -1,0 +1,1 @@
+make bundle && make install

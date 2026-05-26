@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #1c1c1e;
+  --bg2: #2c2c2e;
+  --bg3: #3a3a3c;
+  --border: rgba(255,255,255,0.08);
+  --text: #f5f5f7;
+  --text2: rgba(235,235,245,0.6);
+  --text3: rgba(235,235,245,0.3);
+  --blue: #0a84ff;
+  --green: #30d158;
+  --red: #ff453a;
+  --yellow: #ffd60a;
+}
+
+input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+html, body {
+  width: 400px;
+  height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.scroll-area::-webkit-scrollbar { width: 4px; }
+.scroll-area::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+
+/* ── Header ── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.header-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.header-actions { display: flex; gap: 4px; }
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--blue);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.icon-btn:hover { background: rgba(10,132,255,0.12); }
+.quit-btn { color: var(--text3); font-size: 16px; }
+.quit-btn:hover { color: var(--red); background: rgba(255,69,58,0.1); }
+.anim-btn {
+  background: var(--bg3);
+  border: none;
+  border-radius: 4px;
+  color: var(--text3);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  padding: 3px 6px;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+}
+.anim-btn:hover { color: var(--text2); background: rgba(255,255,255,0.12); }
+.anim-btn.active { color: var(--green); }
+
+/* ── BPM pad ── */
+.bpm-pad {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tap-btn {
+  background: var(--bg3);
+  border: none;
+  border-radius: 4px;
+  color: var(--text2);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 3px 6px;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+}
+.tap-btn:hover { background: rgba(255,255,255,0.12); color: var(--text); }
+.tap-btn:active { opacity: 0.7; }
+.bpm-display {
+  font-size: 10px;
+  color: var(--text3);
+  white-space: nowrap;
+  min-width: 48px;
+}
+
+/* ── Services list ── */
+.services { padding: 4px 0; }
+
+.empty-state {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--text3);
+  line-height: 1.8;
+}
+
+/* ── Group ── */
+.group { border-bottom: 1px solid var(--border); }
+.group:last-child { border-bottom: none; }
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  user-select: none;
+}
+.group-header:hover { background: rgba(255,255,255,0.03); }
+
+.group-chevron {
+  font-size: 10px;
+  color: var(--text3);
+  transition: transform 0.15s;
+  flex-shrink: 0;
+  width: 10px;
+}
+.group.collapsed .group-chevron { transform: rotate(-90deg); }
+
+.group-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  flex: 1;
+}
+
+.group-actions { display: flex; gap: 5px; }
+.group-btn {
+  background: none;
+  border: 1px solid var(--bg3);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--text3);
+  cursor: pointer;
+  font-family: inherit;
+}
+.group-btn:hover { color: var(--text2); border-color: rgba(255,255,255,0.15); }
+
+.group-body { overflow: hidden; }
+.group.collapsed .group-body { display: none; }
+
+/* drop target highlight on group header */
+.group-header.drag-over {
+  background: rgba(10,132,255,0.1);
+  outline: 1px solid rgba(10,132,255,0.3);
+  outline-offset: -1px;
+}
+
+/* ── Service card ── */
+.card {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: opacity 0.15s;
+}
+.card:last-child { border-bottom: none; }
+.card.dragging { opacity: 0.4; }
+
+/* drop indicator */
+.drop-indicator {
+  height: 2px;
+  background: var(--blue);
+  margin: 0 16px;
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drag-handle {
+  color: var(--text3);
+  font-size: 14px;
+  cursor: grab;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+.drag-handle:active { cursor: grabbing; }
+
+.dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--red);
+  transition: background 0.25s, box-shadow 0.25s;
+}
+.dot.running {
+  background: var(--green);
+  box-shadow: 0 0 6px rgba(48,209,88,0.5);
+}
+
+.card-info { flex: 1; min-width: 0; }
+.card-name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-cmd {
+  font-size: 11px;
+  color: var(--text3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.card-btns { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
+
+.btn {
+  border: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.12s;
+  white-space: nowrap;
+}
+.btn:active { opacity: 0.7; }
+.btn-start  { background: var(--green); color: #000; }
+.btn-stop   { background: var(--red);   color: #fff; }
+.btn-subtle { background: var(--bg3);   color: var(--text2); }
+.btn-blue   { background: var(--blue);  color: #fff; }
+
+.del-btn {
+  background: none; border: none;
+  color: var(--text3); font-size: 18px;
+  line-height: 1; cursor: pointer; padding: 0 3px;
+}
+.del-btn:hover { color: var(--red); }
+
+/* ── Log panel ── */
+.log-wrap {
+  display: none;
+  margin-top: 10px;
+  background: rgba(0,0,0,0.35);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.log-wrap.open { display: block; }
+
+.log-scroll {
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 8px 10px;
+}
+.log-scroll::-webkit-scrollbar { width: 4px; }
+.log-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+
+.log-pre {
+  font-family: "SF Mono", Menlo, monospace;
+  font-size: 10.5px;
+  color: rgba(235,235,245,0.65);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.log-sep {
+  display: block;
+  color: rgba(235,235,245,0.25);
+  font-style: italic;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  margin: 3px 0 2px;
+  padding-top: 3px;
+}
+
+.log-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 5px 10px 7px;
+  border-top: 1px solid var(--border);
+}
+.log-link {
+  background: none; border: none;
+  color: var(--blue); font-size: 11px;
+  cursor: pointer; padding: 0; font-family: inherit;
+}
+
+/* ── Add / Edit form ── */
+.form-panel {
+  display: none;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  background: rgba(255,255,255,0.02);
+}
+.form-panel.open { display: block; }
+
+.form-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  margin-bottom: 12px;
+}
+
+.field { margin-bottom: 9px; }
+.field label {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 4px;
+}
+.field input[type="text"],
+.field input[type="number"] {
+  width: 100%;
+  background: var(--bg2);
+  border: 1px solid var(--bg3);
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: 13px;
+  color: var(--text);
+  outline: none;
+  font-family: inherit;
+}
+.field input[type="text"]:focus,
+.field input[type="number"]:focus {
+  border-color: var(--blue);
+  background: rgba(10,132,255,0.06);
+}
+/* Hide the spinner so the number field matches the plain text fields */
+.field input[type="number"]::-webkit-inner-spin-button,
+.field input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.field-check { margin-top: 4px; }
+.check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text2);
+  cursor: pointer;
+}
+.check-label input[type="checkbox"] {
+  width: 15px; height: 15px;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div style="display:flex;align-items:center;gap:6px;">
+    <span class="header-title" onclick="showVersionBriefly()">Run Tool</span>
+    <button class="icon-btn" onclick="openAddForm()" title="Add service">+</button>
+    <span id="version-badge" style="opacity:0;transition:opacity 0.35s;font-size:9px;font-weight:600;color:var(--yellow);background:rgba(255,214,10,0.12);border-radius:3px;padding:1px 5px;letter-spacing:0.3px;"></span>
+  </div>
+  <div class="header-actions">
+    <div class="bpm-pad" id="bpm-pad">
+      <button class="tap-btn" onclick="tap()" title="Tap to set BPM">TAP</button>
+      <span class="bpm-display" id="bpm-display">120 BPM</span>
+    </div>
+    <button class="anim-btn active" id="anim-btn" onclick="toggleAnim()" title="Toggle icon animation">lively</button>
+    <button class="icon-btn quit-btn" onclick="confirmQuit()" title="Quit">⏻</button>
+  </div>
+</div>
+
+<div class="scroll-area">
+<div class="services" id="services">
+  <div class="empty-state">No services yet.<br>Click <strong>+</strong> to add one.</div>
+</div>
+
+<div class="form-panel" id="form-panel">
+  <div class="form-title" id="form-title">Add Service</div>
+  <input type="hidden" id="f-id" value="">
+  <div class="field">
+    <label>Name</label>
+    <input id="f-name" type="text" placeholder="Command Name" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="field">
+    <label>Group <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+    <input id="f-group" type="text" list="group-list" placeholder="Group" autocomplete="off" spellcheck="false">
+    <datalist id="group-list"></datalist>
+  </div>
+  <div class="field">
+    <label>Command</label>
+    <input id="f-command" type="text" placeholder="docker-compose up" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="field">
+    <label>Stop Command <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+    <input id="f-stop-command" type="text" placeholder="docker-compose down" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="field">
+    <label>Working Directory</label>
+    <input id="f-cwd" type="text" placeholder="/path/to/project" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="field">
+    <label>Log File <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+    <input id="f-logfile" type="text" placeholder="~/logs/out.log" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="field field-check">
+    <label class="check-label">
+      <input id="f-start-on-launch" type="checkbox">
+      Start on launch
+    </label>
+  </div>
+  <div class="field">
+    <label>Delayed Start (sec) <span style="font-weight:400;text-transform:none;letter-spacing:0">(applies to launch &amp; Start All)</span></label>
+    <input id="f-start-delay" type="number" min="0" step="1" value="0" placeholder="0" autocomplete="off">
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-subtle" onclick="closeForm()">Cancel</button>
+    <button class="btn btn-blue" id="form-submit" onclick="submitForm()">Add Service</button>
+  </div>
+</div>
+</div><!-- end scroll-area -->
+
+<script>
+let services = [];
+const collapsedGroups = new Set();
+
+// ── Console bridge ────────────────────────────────────────
+const _log = console.log.bind(console);
+console.log = (...args) => {
+  _log(...args);
+  try { window.webkit.messageHandlers.log.postMessage(args.join(' ')); } catch(e) {}
+};
+window.onerror = (msg, src, line, col) => {
+  console.log(`ERROR: ${msg} (${src}:${line}:${col})`);
+};
+
+// ── Tap tempo ─────────────────────────────────────────────
+let tapTimes = [];
+let tapResetTimer = null;
+
+function tap() {
+  const now = Date.now();
+  clearTimeout(tapResetTimer);
+  tapResetTimer = setTimeout(() => { tapTimes.length = 0; }, 2000);
+
+  tapTimes.push(now);
+  if (tapTimes.length < 2) return;
+
+  if (tapTimes.length > 8) tapTimes.shift();
+
+  const intervals = [];
+  for (let i = 1; i < tapTimes.length; i++)
+    intervals.push(tapTimes[i] - tapTimes[i - 1]);
+  const avgMs = intervals.reduce((a, b) => a + b) / intervals.length;
+  const bpm = Math.round(60000 / avgMs);
+
+  document.getElementById('bpm-display').textContent = bpm + ' BPM';
+  post({ action: 'setBPM', bpm });
+}
+
+// ── Swift bridge ──────────────────────────────────────────
+function post(obj) {
+  console.log('post:', JSON.stringify(obj));
+  window.webkit.messageHandlers.runTool.postMessage(obj);
+}
+
+// ── Called by Swift ───────────────────────────────────────
+function init(data) {
+  services = data;
+  render();
+}
+
+function updateStatus(id, isRunning) {
+  const s = services.find(s => s.id === id);
+  if (s) s.isRunning = isRunning;
+
+  const dot = document.getElementById('dot-' + id);
+  const btn = document.getElementById('toggle-' + id);
+  if (!dot || !btn) return;
+
+  dot.className = 'dot' + (isRunning ? ' running' : '');
+  btn.className = 'btn ' + (isRunning ? 'btn-stop' : 'btn-start');
+  btn.textContent = isRunning ? 'Stop' : 'Start';
+  btn.onclick = () => isRunning ? post({action:'stop', id}) : post({action:'start', id});
+
+  injectSeparator(id, isRunning);
+}
+
+function appendLog(id, line) {
+  const pre = document.getElementById('pre-' + id);
+  if (!pre) return;
+  pre.appendChild(document.createTextNode(line + '\n'));
+  trimLog(pre);
+  const scroll = document.getElementById('scroll-' + id);
+  if (scroll) scroll.scrollTop = scroll.scrollHeight;
+}
+
+function setLog(id, lines) {
+  const pre = document.getElementById('pre-' + id);
+  if (!pre) return;
+  pre.textContent = '';
+  pre.appendChild(document.createTextNode(lines.join('\n')));
+  const scroll = document.getElementById('scroll-' + id);
+  if (scroll) scroll.scrollTop = scroll.scrollHeight;
+}
+
+// ── Rendering ─────────────────────────────────────────────
+function render() {
+  const el = document.getElementById('services');
+  if (services.length === 0) {
+    el.innerHTML = '<div class="empty-state">No services yet.<br>Click <strong>+</strong> to add one.</div>';
+    return;
+  }
+
+  // Group services
+  const groups = [];
+  const seen = new Map(); // groupName -> index in groups
+  for (const s of services) {
+    const key = s.group || '';
+    if (!seen.has(key)) {
+      seen.set(key, groups.length);
+      groups.push({ name: key, services: [] });
+    }
+    groups[seen.get(key)].services.push(s);
+  }
+
+  el.innerHTML = groups.map(g => groupHTML(g)).join('');
+
+  // Restore collapsed state
+  for (const name of collapsedGroups) {
+    const el = document.getElementById('group-' + CSS.escape(name));
+    if (el) el.classList.add('collapsed');
+  }
+
+  // Update datalist for group autocomplete
+  const dl = document.getElementById('group-list');
+  if (dl) {
+    const names = [...seen.keys()].filter(Boolean);
+    dl.innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  }
+
+  attachDragHandlers();
+}
+
+function groupHTML(g) {
+  const key = g.name;
+  const hasName = !!key;
+  const escapedKey = esc(key);
+  const groupId = 'group-' + key;
+
+  const header = hasName ? `
+    <div class="group-header"
+      onclick="toggleGroup('${key}')"
+      ondragover="onGroupDragOver(event, '${key}')"
+      ondragleave="onGroupDragLeave(event)"
+      ondrop="onGroupDrop(event, '${key}')">
+      <span class="group-chevron">▾</span>
+      <span class="group-name">${escapedKey}</span>
+      <div class="group-actions" onclick="event.stopPropagation()">
+        <button class="group-btn" onclick="post({action:'startGroup', group:'${key}'})">Start All</button>
+        <button class="group-btn" onclick="post({action:'stopGroup', group:'${key}'})">Stop All</button>
+      </div>
+    </div>` : '';
+
+  const cards = g.services.map(s => cardHTML(s, key)).join('');
+
+  return `<div class="group" id="${groupId}">${header}<div class="group-body">${cards}</div></div>`;
+}
+
+function cardHTML(s, groupKey) {
+  const hasLog = !!s.logFile;
+  return `
+<div class="card" id="card-${s.id}"
+  draggable="true"
+  ondragstart="onDragStart(event, '${s.id}')"
+  ondragover="onCardDragOver(event, '${s.id}')"
+  ondragleave="onCardDragLeave(event, '${s.id}')"
+  ondrop="onCardDrop(event, '${s.id}', '${groupKey}')"
+  ondragend="onDragEnd(event)">
+  <div class="card-row">
+    <span class="drag-handle" title="Drag to reorder">⠿</span>
+    <div class="dot${s.isRunning ? ' running' : ''}" id="dot-${s.id}"></div>
+    <div class="card-info">
+      <div class="card-name">${esc(s.name)}</div>
+      <div class="card-cmd">${esc(s.command)}</div>
+    </div>
+    <div class="card-btns">
+      <button class="btn ${s.isRunning ? 'btn-stop' : 'btn-start'}" id="toggle-${s.id}"
+        onclick="${s.isRunning ? `post({action:'stop',id:'${s.id}'})` : `post({action:'start',id:'${s.id}'})`}">
+        ${s.isRunning ? 'Stop' : 'Start'}
+      </button>
+      <button class="btn btn-subtle" onclick="toggleLog('${s.id}')">Logs</button>
+      <button class="btn btn-subtle" onclick="openEditForm('${s.id}')">Edit</button>
+      <button class="del-btn" onclick="deleteService('${s.id}')" title="Remove">×</button>
+    </div>
+  </div>
+  <div class="log-wrap" id="log-${s.id}">
+    <div class="log-scroll" id="scroll-${s.id}">
+      <pre class="log-pre" id="pre-${s.id}"></pre>
+    </div>
+    ${hasLog ? `<div class="log-footer">
+      <button class="log-link" onclick="post({action:'openLogFile',id:'${s.id}'})">Open log file ↗</button>
+    </div>` : ''}
+  </div>
+</div>`;
+}
+
+// ── Drag and drop ─────────────────────────────────────────
+let dragId = null;
+let dropBeforeId = null; // null = append to group
+
+function attachDragHandlers() {}  // handlers are inline in HTML
+
+function onDragStart(e, id) {
+  dragId = id;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', id);
+  setTimeout(() => {
+    const card = document.getElementById('card-' + id);
+    if (card) card.classList.add('dragging');
+  }, 0);
+}
+
+function onCardDragOver(e, targetId) {
+  if (dragId === targetId) return;
+  e.preventDefault();
+  e.stopPropagation();
+  clearDropIndicators();
+  const card = document.getElementById('card-' + targetId);
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  const indicator = document.createElement('div');
+  indicator.className = 'drop-indicator';
+  indicator.dataset.dropTarget = targetId;
+  if (e.clientY < rect.top + rect.height / 2) {
+    dropBeforeId = targetId;
+    card.before(indicator);
+  } else {
+    dropBeforeId = null;
+    card.after(indicator);
+    // find next sibling card id
+    const next = card.nextElementSibling;
+    if (next && next.classList.contains('card')) dropBeforeId = next.id.replace('card-', '');
+  }
+}
+
+function onCardDragLeave(e, id) {
+  if (!e.currentTarget.contains(e.relatedTarget)) clearDropIndicators();
+}
+
+function onCardDrop(e, targetId, targetGroup) {
+  e.preventDefault();
+  e.stopPropagation();
+  clearDropIndicators();
+  if (!dragId || dragId === targetId) return;
+  performReorder(targetGroup, dropBeforeId);
+}
+
+function onGroupDragOver(e, groupKey) {
+  e.preventDefault();
+  clearDropIndicators();
+  e.currentTarget.classList.add('drag-over');
+  dropBeforeId = null;
+}
+
+function onGroupDragLeave(e) {
+  e.currentTarget.classList.remove('drag-over');
+}
+
+function onGroupDrop(e, groupKey) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  clearDropIndicators();
+  if (!dragId) return;
+  performReorder(groupKey, null);
+}
+
+function onDragEnd(e) {
+  clearDropIndicators();
+  document.querySelectorAll('.card.dragging').forEach(el => el.classList.remove('dragging'));
+  document.querySelectorAll('.group-header.drag-over').forEach(el => el.classList.remove('drag-over'));
+  dragId = null;
+}
+
+function clearDropIndicators() {
+  document.querySelectorAll('.drop-indicator').forEach(el => el.remove());
+}
+
+function performReorder(newGroup, beforeId) {
+  if (!dragId) return;
+
+  // Update group of dragged service
+  const dragged = services.find(s => s.id === dragId);
+  if (!dragged) return;
+  dragged.group = newGroup || '';
+
+  // Remove from current position
+  const arr = services.filter(s => s.id !== dragId);
+
+  // Insert before target, or append if no target
+  if (beforeId) {
+    const idx = arr.findIndex(s => s.id === beforeId);
+    arr.splice(idx >= 0 ? idx : arr.length, 0, dragged);
+  } else if (newGroup !== null) {
+    // Append to end of the target group
+    const lastInGroup = [...arr].reverse().findIndex(s => (s.group || '') === newGroup);
+    const insertAt = lastInGroup >= 0 ? arr.length - lastInGroup : arr.length;
+    arr.splice(insertAt, 0, dragged);
+  } else {
+    arr.push(dragged);
+  }
+
+  services = arr;
+  render();
+
+  post({
+    action: 'reorderServices',
+    services: services.map(s => ({ id: s.id, group: s.group || '' }))
+  });
+}
+
+// ── Group collapse ────────────────────────────────────────
+function toggleGroup(name) {
+  const el = document.getElementById('group-' + name);
+  if (!el) return;
+  el.classList.toggle('collapsed');
+  if (el.classList.contains('collapsed')) collapsedGroups.add(name);
+  else collapsedGroups.delete(name);
+}
+
+// ── Log panel ─────────────────────────────────────────────
+function injectSeparator(id, isRunning) {
+  const pre = document.getElementById('pre-' + id);
+  if (!pre) return;
+  const ts = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  const label = isRunning ? `▶ started ${ts}` : `■ stopped ${ts}`;
+  const span = document.createElement('span');
+  span.className = 'log-sep';
+  span.textContent = label + '\n';
+  pre.appendChild(span);
+  const scroll = document.getElementById('scroll-' + id);
+  if (scroll) scroll.scrollTop = scroll.scrollHeight;
+}
+
+function toggleLog(id) {
+  const wrap = document.getElementById('log-' + id);
+  if (!wrap) return;
+  const opening = !wrap.classList.contains('open');
+  wrap.classList.toggle('open');
+  if (opening) post({action: 'getLog', id});
+}
+
+function trimLog(pre) {
+  while (pre.childNodes.length > 400) pre.removeChild(pre.firstChild);
+}
+
+// ── Actions ───────────────────────────────────────────────
+function deleteService(id) {
+  if (!confirm('Remove this service?')) return;
+  post({action: 'deleteService', id});
+}
+
+// ── Form ──────────────────────────────────────────────────
+function openAddForm() {
+  document.getElementById('form-title').textContent = 'Add Service';
+  document.getElementById('form-submit').textContent = 'Add Service';
+  document.getElementById('f-id').value = '';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-group').value = '';
+  document.getElementById('f-command').value = '';
+  document.getElementById('f-stop-command').value = '';
+  document.getElementById('f-cwd').value = '';
+  document.getElementById('f-logfile').value = '';
+  document.getElementById('f-start-on-launch').checked = false;
+  document.getElementById('f-start-delay').value = 0;
+  openForm();
+}
+
+function openEditForm(id) {
+  const s = services.find(s => s.id === id);
+  if (!s) return;
+  document.getElementById('form-title').textContent = 'Edit Service';
+  document.getElementById('form-submit').textContent = 'Save Changes';
+  document.getElementById('f-id').value = id;
+  document.getElementById('f-name').value = s.name;
+  document.getElementById('f-group').value = s.group || '';
+  document.getElementById('f-command').value = s.command;
+  document.getElementById('f-stop-command').value = s.stopCommand || '';
+  document.getElementById('f-cwd').value = s.cwd;
+  document.getElementById('f-logfile').value = s.logFile || '';
+  document.getElementById('f-start-on-launch').checked = !!s.startOnLaunch;
+  document.getElementById('f-start-delay').value = s.startDelay || 0;
+  openForm();
+}
+
+function openForm() {
+  const panel = document.getElementById('form-panel');
+  panel.classList.add('open');
+  setTimeout(() => document.getElementById('f-name').focus(), 50);
+}
+
+function closeForm() {
+  document.getElementById('form-panel').classList.remove('open');
+}
+
+function submitForm() {
+  const id = document.getElementById('f-id').value;
+  const name = document.getElementById('f-name').value.trim();
+  const group = document.getElementById('f-group').value.trim();
+  const command = document.getElementById('f-command').value.trim();
+  const stopCommand = document.getElementById('f-stop-command').value.trim();
+  const cwd = document.getElementById('f-cwd').value.trim();
+  const logFile = document.getElementById('f-logfile').value.trim();
+  const startOnLaunch = document.getElementById('f-start-on-launch').checked;
+  const startDelay = Math.max(0, parseInt(document.getElementById('f-start-delay').value, 10) || 0);
+
+  if (!name || !command || !cwd) {
+    alert('Name, command, and working directory are required.');
+    return;
+  }
+
+  if (id) {
+    post({action: 'updateService', id, name, group, command, stopCommand, cwd, logFile, startOnLaunch, startDelay});
+  } else {
+    post({action: 'addService', name, group, command, stopCommand, cwd, logFile, startOnLaunch, startDelay});
+  }
+  closeForm();
+}
+
+// ── Quit ─────────────────────────────────────────────────
+function confirmQuit() {
+  const running = services.filter(s => s.isRunning).map(s => s.name);
+  if (running.length > 0) {
+    const names = running.join(', ');
+    if (!confirm(`${running.length} service${running.length > 1 ? 's are' : ' is'} still running:\n${names}\n\nQuit anyway?`)) return;
+  }
+  post({action: 'quit'});
+}
+
+// ── Prefs (set by Swift on load) ──────────────────────────
+let storedVersion = null;
+let versionTimer = null;
+
+function setPrefs(bpm, enabled, version = null) {
+  document.getElementById('bpm-display').textContent = bpm + ' BPM';
+  animEnabled = enabled;
+  const btn = document.getElementById('anim-btn');
+  btn.textContent = animEnabled ? 'lively' : 'static';
+  btn.classList.toggle('active', animEnabled);
+  document.getElementById('bpm-pad').style.display = animEnabled ? '' : 'none';
+  storedVersion = version;
+  document.getElementById('version-badge').textContent = version || '';
+}
+
+function showVersionBriefly() {
+  if (!storedVersion) return;
+  const badge = document.getElementById('version-badge');
+  clearTimeout(versionTimer);
+  requestAnimationFrame(() => { badge.style.opacity = '1'; });
+  versionTimer = setTimeout(() => {
+    badge.style.opacity = '0';
+  }, 15000);
+}
+
+
+// ── Anim toggle ───────────────────────────────────────────
+let animEnabled = true;
+function toggleAnim() {
+  animEnabled = !animEnabled;
+  const btn = document.getElementById('anim-btn');
+  btn.textContent = animEnabled ? 'lively' : 'static';
+  btn.classList.toggle('active', animEnabled);
+  document.getElementById('bpm-pad').style.display = animEnabled ? '' : 'none';
+  post({ action: 'setAnim', enabled: animEnabled });
+}
+
+// ── Helpers ───────────────────────────────────────────────
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// Signal ready
+window.addEventListener('load', () => post({action: 'ready'}));
+</script>
+</body>
+</html>

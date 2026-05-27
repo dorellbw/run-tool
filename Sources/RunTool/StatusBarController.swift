@@ -39,6 +39,11 @@ class StatusBarController: NSObject {
         popover.contentViewController = webViewController
         popover.contentSize = NSSize(width: 400, height: 520)
         popover.behavior = .transient
+        popover.animates = false  // skip NSPopover's fade/scale so it opens instantly
+
+        // Pre-warm the WKWebView (loadView + content process + index.html) at launch
+        // so the first click doesn't pay the full browser-engine startup cost.
+        _ = webViewController.view
 
         eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             if self?.popover.isShown == true {
